@@ -1749,14 +1749,11 @@ def arima_ndvi_ndwi_7days():
         province = request.args.get("province")
         year = int(request.args.get("year"))
         month = int(request.args.get("month"))
-
-        # Lấy ngày từ giao diện. Nếu không có thì mặc định ngày 1.
         day = int(request.args.get("day", 1))
 
         if not country or not province:
             return jsonify({"error": "Thiếu country hoặc province"}), 400
 
-        # Kiểm tra ngày hợp lệ
         try:
             start_date = pd.Timestamp(datetime(year, month, day))
         except ValueError:
@@ -1765,14 +1762,30 @@ def arima_ndvi_ndwi_7days():
                 "detail": f"Không tồn tại ngày {day}/{month}/{year}."
             }), 400
 
-        # Nếu muốn chọn ngày 13 và hiện tới ngày 20 thì dùng 8 mốc ngày.
-        # Nếu bạn muốn đúng 7 dòng 13→19 thì đổi FORECAST_STEPS = 7.
         FORECAST_STEPS = 8
 
         sub = load_ndvi_ndwi_from_postgres(country, province)
 
+        print("===== DEBUG ARIMA INPUT =====")
+        print("country:", country)
+        print("province:", province)
+        print("rows:", len(sub))
+        print(sub.head())
+        print(sub.dtypes)
+
+        if sub is None or sub.empty:
+            return jsonify({
+                "error": "Không có dữ liệu PostgreSQL",
+                "detail": f"Không tìm thấy dữ liệu cho {country} - {province}."
+            }), 404
+
         ndvi_series = prepare_arima_series(sub, "ndvi")
         ndwi_series = prepare_arima_series(sub, "ndwi")
+
+        print("===== DEBUG ARIMA SERIES =====")
+        print("NDVI length:", len(ndvi_series), "NaN:", ndvi_series.isna().sum())
+        print("NDWI length:", len(ndwi_series), "NaN:", ndwi_series.isna().sum())
+        print("Start date:", start_date)
 
         ndvi_result = forecast_arima_index(
             ndvi_series,
@@ -1825,8 +1838,8 @@ def arima_ndvi_ndwi_7days():
                 "database": os.getenv("DB_NAME", "webgis_ndvi_ndwi"),
                 "data_source": "PostgreSQL table: ndvi_ndwi_daily",
                 "internal_mae": {
-                    "NDVI": ndvi_result["internal_mae"],
-                    "NDWI": ndwi_result["internal_mae"]
+                    "NDVI": ndvi_result.get("internal_mae"),
+                    "NDWI": ndwi_result.get("internal_mae")
                 }
             },
             "location": {
@@ -1854,6 +1867,9 @@ def arima_ndvi_ndwi_7days():
         })
 
     except Exception as e:
+        import traceback
+        traceback.print_exc()
+
         return jsonify({
             "error": "arima ndvi ndwi forecast failed",
             "detail": str(e)
