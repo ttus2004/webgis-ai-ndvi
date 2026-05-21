@@ -1,0 +1,1541 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GreenWater Enterprise WebGIS - Phân tích dữ liệu viễn thám AI</title>
+
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/ol@10.0.0/ol.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+
+    <style>
+        :root {
+            --bg-0: #020617;
+            --bg-1: #0f172a;
+            --bg-2: #111827;
+            --border: rgba(148, 163, 184, 0.22);
+            --text: #e5e7eb;
+            --text-soft: #cbd5e1;
+            --muted: #94a3b8;
+            --white: #f8fafc;
+            --primary: #38bdf8;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --radius-md: 14px;
+            --radius-lg: 18px;
+            --radius-xl: 24px;
+            --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.22);
+            --shadow-md: 0 18px 45px rgba(0, 0, 0, 0.35);
+            --shadow-lg: 0 28px 80px rgba(0, 0, 0, 0.52);
+            --transition: 0.22s ease;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html,
+        body {
+            width: 100%;
+            height: 100%;
+            font-family: "Inter", "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+            background:
+                radial-gradient(circle at 0% 0%, rgba(59, 130, 246, 0.20), transparent 30%),
+                radial-gradient(circle at 100% 100%, rgba(34, 197, 94, 0.14), transparent 35%),
+                linear-gradient(135deg, #020617, #0f172a 52%, #111827);
+            color: var(--text);
+            overflow: hidden;
+        }
+
+        button,
+        select,
+        input {
+            font-family: inherit;
+        }
+
+        .container {
+            display: grid;
+            grid-template-columns: 350px minmax(0, 1fr) 320px;
+            height: 100vh;
+            background: transparent;
+            position: relative;
+        }
+
+        .sidebar,
+        .right-panel {
+            position: relative;
+            z-index: 20;
+            overflow-y: auto;
+            padding: 22px 18px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            background:
+                linear-gradient(180deg, rgba(15, 23, 42, 0.96), rgba(17, 24, 39, 0.96)),
+                rgba(15, 23, 42, 0.96);
+            border-color: var(--border);
+            backdrop-filter: blur(18px);
+        }
+
+        .sidebar {
+            border-right: 1px solid var(--border);
+            box-shadow: 16px 0 45px rgba(0, 0, 0, 0.28);
+        }
+
+        .right-panel {
+            border-left: 1px solid var(--border);
+            box-shadow: -16px 0 45px rgba(0, 0, 0, 0.28);
+        }
+
+        .sidebar::before {
+            content: "GREENWATER AI WEBGIS";
+            display: block;
+            padding: 16px 16px 14px;
+            margin-bottom: 4px;
+            color: #dbeafe;
+            font-size: 15px;
+            font-weight: 900;
+            letter-spacing: 0.08em;
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            border-radius: var(--radius-lg);
+            background:
+                linear-gradient(135deg, rgba(37, 99, 235, 0.24), rgba(15, 23, 42, 0.88)),
+                radial-gradient(circle at right top, rgba(34, 197, 94, 0.18), transparent 50%);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .sidebar h2 {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #bae6fd;
+            font-size: 13px;
+            font-weight: 900;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        .sidebar h2::after,
+        .panel-section h3::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, rgba(56, 189, 248, 0.45), transparent);
+            margin-left: 6px;
+        }
+
+        .form-group {
+            margin-bottom: 12px;
+        }
+
+        .form-group label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 800;
+            margin-bottom: 7px;
+        }
+
+        .form-group select,
+        #imageList {
+            width: 100%;
+            min-height: 40px;
+            color: var(--text);
+            font-size: 13px;
+            font-weight: 600;
+            outline: none;
+            cursor: pointer;
+            padding: 10px 12px;
+            border: 1px solid rgba(148, 163, 184, 0.26);
+            border-radius: var(--radius-md);
+            background:
+                linear-gradient(135deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 59, 0.86));
+        }
+
+        option {
+            background: #0f172a;
+            color: #e5e7eb;
+        }
+
+        .action-grid-pro {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 4px;
+        }
+
+        .action-card {
+            min-height: 82px;
+            width: 100%;
+            border-radius: 20px;
+            padding: 13px 12px;
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            background:
+                linear-gradient(135deg, rgba(15, 23, 42, 0.88), rgba(30, 41, 59, 0.72));
+            color: #e2e8f0;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            cursor: pointer;
+            text-align: left;
+            box-shadow: 0 14px 30px rgba(0, 0, 0, 0.24);
+            transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .action-card:hover {
+            transform: translateY(-3px);
+            border-color: rgba(56, 189, 248, 0.58);
+            box-shadow: 0 18px 40px rgba(14, 165, 233, 0.20);
+        }
+
+        .action-card.primary {
+            background: linear-gradient(135deg, #1d4ed8, #0ea5e9);
+        }
+
+        .action-card.success {
+            background: linear-gradient(135deg, #15803d, #22c55e);
+        }
+
+        .action-card.warning {
+            background: linear-gradient(135deg, #4f46e5, #8b5cf6);
+        }
+
+        .action-card.map {
+            background: linear-gradient(135deg, #0f172a, #164e63);
+        }
+
+        .action-card.outline {
+            background: rgba(15, 23, 42, 0.66);
+        }
+
+        .action-icon {
+            width: 40px;
+            height: 40px;
+            flex: 0 0 40px;
+            border-radius: 15px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.14);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            font-size: 19px;
+            position: relative;
+            z-index: 1;
+        }
+
+        .action-text {
+            display: grid;
+            gap: 4px;
+            position: relative;
+            z-index: 1;
+            min-width: 0;
+        }
+
+        .action-text b {
+            font-size: 14px;
+            line-height: 1.2;
+            font-weight: 950;
+            color: #f8fafc;
+        }
+
+        .action-text small {
+            font-size: 11px;
+            line-height: 1.35;
+            color: rgba(226, 232, 240, 0.78);
+            font-weight: 650;
+        }
+
+        .panel-section {
+            padding: 15px;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            background:
+                linear-gradient(135deg, rgba(30, 41, 59, 0.80), rgba(15, 23, 42, 0.82));
+            box-shadow: var(--shadow-sm);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .panel-section h3 {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #bae6fd;
+            font-size: 13px;
+            font-weight: 900;
+            margin-bottom: 12px;
+        }
+
+        #legend,
+        #stats,
+        #layerControl {
+            color: var(--text-soft);
+            font-size: 13px;
+            line-height: 1.65;
+        }
+
+        .map-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #020617;
+        }
+
+        .map {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            height: 100%;
+            background: #020617;
+            filter: saturate(1.05) contrast(1.03);
+        }
+
+        .map-toggle-btn {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 40;
+            min-height: 42px;
+            padding: 11px 17px;
+            border-radius: 999px;
+            border: 1px solid rgba(56, 189, 248, 0.52);
+            background: rgba(15, 23, 42, 0.86);
+            color: #e0f2fe;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 900;
+            box-shadow: var(--shadow-md);
+            backdrop-filter: blur(16px);
+        }
+
+        .map-click-info {
+            position: absolute;
+            right: 22px;
+            bottom: 22px;
+            z-index: 45;
+            width: min(400px, calc(100% - 44px));
+            display: none;
+            padding: 16px;
+            border-radius: var(--radius-lg);
+            border: 1px solid rgba(56, 189, 248, 0.34);
+            background:
+                linear-gradient(135deg, rgba(15, 23, 42, 0.94), rgba(30, 41, 59, 0.90));
+            color: var(--text);
+            font-size: 13px;
+            line-height: 1.65;
+            box-shadow: var(--shadow-lg);
+            backdrop-filter: blur(18px);
+        }
+
+        .map-helper-card {
+            position: absolute;
+            left: 22px;
+            bottom: 22px;
+            z-index: 44;
+            max-width: 390px;
+            padding: 15px 16px;
+            border-radius: 20px;
+            border: 1px solid rgba(56, 189, 248, 0.32);
+            background: linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.84));
+            color: #cbd5e1;
+            box-shadow: var(--shadow-md);
+            backdrop-filter: blur(18px);
+            pointer-events: none;
+        }
+
+        .map-helper-card strong {
+            display: block;
+            color: #bae6fd;
+            font-size: 14px;
+            font-weight: 950;
+            margin-bottom: 5px;
+        }
+
+        .map-helper-card span {
+            display: block;
+            font-size: 12px;
+            line-height: 1.5;
+        }
+
+        #loading {
+            position: fixed;
+            inset: 0;
+            z-index: 9999;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 16px;
+            background: rgba(2, 6, 23, 0.76);
+            backdrop-filter: blur(10px);
+        }
+
+        .spinner {
+            width: 46px;
+            height: 46px;
+            border: 4px solid rgba(56, 189, 248, 0.16);
+            border-top-color: var(--primary);
+            border-radius: 999px;
+            animation: spin 0.85s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-text {
+            color: #dbeafe;
+            font-size: 14px;
+            font-weight: 900;
+        }
+
+        .chart-container {
+            min-height: 280px;
+            height: 340px;
+            padding: 18px;
+            margin-bottom: 16px;
+            border-radius: var(--radius-lg);
+            border: 1px solid var(--border);
+            background:
+                linear-gradient(135deg, rgba(15, 23, 42, 0.92), rgba(30, 41, 59, 0.82));
+            box-shadow: var(--shadow-sm);
+            position: relative;
+            overflow: hidden;
+        }
+
+        .chart-container canvas {
+            position: relative;
+            z-index: 1;
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        .source-box,
+        .ai-insight-container {
+            padding: 15px 17px;
+            margin-bottom: 16px;
+            border-radius: var(--radius-lg);
+            border: 1px solid rgba(56, 189, 248, 0.22);
+            color: #cbd5e1;
+            font-size: 13px;
+            line-height: 1.7;
+            background:
+                linear-gradient(135deg, rgba(30, 41, 59, 0.78), rgba(15, 23, 42, 0.86));
+            box-shadow: var(--shadow-sm);
+        }
+
+        .data-table {
+            width: 100%;
+            margin-top: 14px;
+            overflow: hidden;
+            border-collapse: collapse;
+            border-radius: var(--radius-md);
+            border: 1px solid rgba(148, 163, 184, 0.20);
+            background: rgba(15, 23, 42, 0.78);
+            font-size: 13px;
+        }
+
+        .data-table th,
+        .data-table td {
+            padding: 11px 13px;
+            text-align: left;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+        }
+
+        .data-table th {
+            color: #bae6fd;
+            background: rgba(56, 189, 248, 0.10);
+            font-size: 12px;
+            font-weight: 900;
+            text-transform: uppercase;
+        }
+
+        .metric-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .metric-card {
+            padding: 14px;
+            border-radius: 16px;
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            background: rgba(15, 23, 42, 0.72);
+        }
+
+        .metric-card span {
+            display: block;
+            color: #94a3b8;
+            font-size: 12px;
+            margin-bottom: 6px;
+        }
+
+        .metric-card strong {
+            color: #bae6fd;
+            font-size: 20px;
+        }
+
+        .custom-popup {
+            position: fixed !important;
+            inset: 0 !important;
+            z-index: 99999 !important;
+            display: none !important;
+            padding: 28px;
+            background: rgba(2, 6, 23, 0.72);
+            backdrop-filter: blur(10px);
+        }
+
+        .custom-popup.active {
+            display: block !important;
+        }
+
+        .custom-popup-box {
+            width: 100%;
+            height: 100%;
+            overflow-y: auto;
+            padding: 22px;
+            border-radius: 24px;
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            background: linear-gradient(135deg, rgba(2, 6, 23, 0.96), rgba(15, 23, 42, 0.94));
+            box-shadow: 0 28px 80px rgba(0, 0, 0, 0.52);
+        }
+
+        .custom-popup-header {
+            position: sticky;
+            top: 0;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            padding: 14px 16px;
+            margin-bottom: 18px;
+            border-radius: 18px;
+            border: 1px solid rgba(56, 189, 248, 0.24);
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.96), rgba(15, 23, 42, 0.96));
+        }
+
+        .custom-popup-header h3 {
+            margin: 0;
+            color: #f8fafc;
+            font-size: 16px;
+            font-weight: 900;
+        }
+
+        .custom-popup-header button {
+            border: 1px solid rgba(239, 68, 68, 0.28);
+            background: rgba(239, 68, 68, 0.12);
+            color: #fecaca;
+            border-radius: 999px;
+            padding: 8px 14px;
+            cursor: pointer;
+            font-weight: 800;
+        }
+
+        .custom-popup-header button:hover {
+            background: #ef4444;
+            color: white;
+        }
+
+        .popup-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 900px) {
+            .popup-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .custom-popup {
+                padding: 12px;
+            }
+        }
+        /* FIX: khung Giám sát biến động dài đủ, Tháng 5 nằm trong khung */
+        .sidebar {
+            overflow-y: auto !important;
+            padding-bottom: 170px !important;
+        }
+
+        .change-config-panel {
+            overflow: hidden !important;
+            height: auto !important;
+            min-height: 455px !important;
+            max-height: none !important;
+            display: block !important;
+            padding: 16px 16px 24px 16px !important;
+            margin-bottom: 18px !important;
+        }
+
+        .change-config-panel .form-group {
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            height: auto !important;
+            margin-bottom: 18px !important;
+        }
+
+        .change-config-panel label {
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            margin-bottom: 8px !important;
+            line-height: 1.3 !important;
+        }
+
+        .change-config-panel select {
+            display: block !important;
+            visibility: visible !important;
+            opacity: 1 !important;
+            width: 100% !important;
+            min-height: 52px !important;
+        }
+
+        .action-grid-pro {
+            margin-top: 18px !important;
+        }
+
+        /* FIX: khung Cấu hình phân tích giống khung Giám sát biến động */
+        .config-analysis-panel {
+            overflow: visible !important;
+            height: auto !important;
+            max-height: none !important;
+            display: block !important;
+            padding: 16px 16px 18px 16px !important;
+            margin-bottom: 0 !important;
+            border-radius: var(--radius-lg) !important;
+            border: 1px solid var(--border) !important;
+            background: linear-gradient(135deg, rgba(30, 41, 59, 0.80), rgba(15, 23, 42, 0.82)) !important;
+            box-shadow: var(--shadow-sm) !important;
+            position: relative !important;
+        }
+
+        .config-analysis-panel h2 {
+            position: relative;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #bae6fd;
+            font-size: 13px;
+            font-weight: 900;
+            margin-bottom: 14px !important;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+        }
+
+        .config-analysis-panel h2::after {
+            content: "";
+            flex: 1;
+            height: 1px;
+            background: linear-gradient(90deg, rgba(56, 189, 248, 0.45), transparent);
+            margin-left: 6px;
+        }
+
+        .config-analysis-panel .form-group {
+            display: block !important;
+            margin-bottom: 14px !important;
+        }
+
+        .config-analysis-panel .form-group:last-child {
+            margin-bottom: 0 !important;
+        }
+
+        .config-analysis-panel label {
+            display: block !important;
+            margin-bottom: 7px !important;
+        }
+
+        .config-analysis-panel select {
+            display: block !important;
+            width: 100% !important;
+            min-height: 52px !important;
+        }
+
+
+        /* FIX: đưa nút Phân tích/AI vào khung cấu hình và Biến động vào khung giám sát */
+        .panel-action-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 14px;
+        }
+
+        .panel-action-grid.change-actions {
+            grid-template-columns: 1fr;
+            margin-top: 16px;
+        }
+
+        .panel-action-grid .action-card {
+            min-height: 76px;
+        }
+
+        .map-actions {
+            grid-template-columns: 1fr 1fr;
+            margin-top: 0 !important;
+        }
+
+        .config-analysis-panel {
+            margin-bottom: 16px !important;
+        }
+
+        .change-config-panel {
+            min-height: 545px !important;
+        }
+
+        /* FIX: Tìm ảnh và Danh sách ảnh nằm trong khung Cấu hình phân tích */
+        .image-actions {
+            grid-template-columns: 1fr !important;
+            margin-top: 12px !important;
+            margin-bottom: 14px !important;
+        }
+
+        .image-actions .action-card {
+            width: 100% !important;
+            min-height: 72px !important;
+        }
+
+        .image-list-group {
+            margin-top: 0 !important;
+            margin-bottom: 0 !important;
+        }
+
+        .image-list-group label {
+            display: block !important;
+            margin-bottom: 7px !important;
+        }
+
+        .image-list-group #imageList {
+            display: block !important;
+            width: 100% !important;
+            min-height: 52px !important;
+        }
+
+        .map-actions {
+            grid-template-columns: 1fr !important;
+            margin-top: 0 !important;
+        }
+
+        .config-analysis-panel {
+            padding-bottom: 20px !important;
+        }
+
+
+        /* FIX: Tìm ảnh + Danh sách ảnh nằm trên Phân tích và AI trong khung Cấu hình phân tích */
+        .config-analysis-panel .image-list-group {
+            margin-top: 4px !important;
+            margin-bottom: 12px !important;
+        }
+
+        .config-analysis-panel .image-actions {
+            display: grid !important;
+            grid-template-columns: 1fr !important;
+            gap: 12px !important;
+            margin-top: 0 !important;
+            margin-bottom: 12px !important;
+        }
+
+        .config-analysis-panel .analysis-actions {
+            display: grid !important;
+            grid-template-columns: 1fr 1fr !important;
+            gap: 12px !important;
+            margin-top: 0 !important;
+        }
+
+        .config-analysis-panel #imageList {
+            width: 100% !important;
+            min-height: 52px !important;
+        }
+
+
+        /* FIX: chuyển Lớp bản đồ + Vị trí sang panel phải, đúng thứ tự */
+        .right-panel {
+            gap: 16px !important;
+        }
+
+        .right-map-actions-panel .right-map-button {
+            width: 100% !important;
+            min-height: 76px !important;
+        }
+
+        .right-location-panel #layerControl {
+            margin-bottom: 12px !important;
+        }
+
+        .pixel-hint-box {
+            margin-top: 12px;
+            padding: 12px 13px;
+            border-radius: 14px;
+            border-left: 3px solid #38bdf8;
+            background: rgba(56, 189, 248, 0.08);
+            color: #9ca3af;
+            font-size: 12px;
+            line-height: 1.55;
+        }
+    </style>
+</head>
+
+<body class="map-focus">
+    <div id="loading">
+        <div class="spinner"></div>
+        <div class="loading-text">Đang tải dữ liệu...</div>
+    </div>
+
+    <div class="container">
+        <div class="sidebar">
+            <div class="panel-section config-analysis-panel">
+            <h2>⚙️ Cấu hình phân tích</h2>
+
+            <div class="form-group">
+                <label>Quốc gia</label>
+                <select id="country"></select>
+            </div>
+
+            <div class="form-group">
+                <label>Tỉnh / Thành phố</label>
+                <select id="province"></select>
+            </div>
+
+            <div class="form-group">
+                <label>Chỉ số vệ tinh</label>
+                <select id="index">
+                    <option value="NDVI">NDVI - Chỉ số thực vật</option>
+                    <option value="NDWI">NDWI - Chỉ số nước</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>Năm</label>
+                <select id="year"></select>
+            </div>
+
+            <div class="form-group">
+                <label>Tháng</label>
+                <select id="month"></select>
+            </div>
+
+            <div class="form-group">
+                <label>Ngày bắt đầu dự báo AI</label>
+                <select id="day"></select>
+            </div>
+
+            <div class="panel-action-grid image-actions">
+                <button type="button" class="action-card outline" onclick="safeCall('searchImages')">
+                    <span class="action-icon">🔎</span>
+                    <span class="action-text">
+                        <b>Tìm ảnh</b>
+                        <small>Danh sách ảnh vệ tinh</small>
+                    </span>
+                </button>
+            </div>
+
+            <div class="form-group image-list-group">
+                <label>🛰️ Danh sách ảnh</label>
+                <select id="imageList">
+                    <option>-- Không có ảnh dữ liệu --</option>
+                </select>
+            </div>
+
+            <div class="panel-action-grid analysis-actions">
+                <button id="btnAnalysisPopup" type="button" class="action-card primary" onclick="openPopup('analysisPopup')">
+                    <span class="action-icon">📊</span>
+                    <span class="action-text">
+                        <b>Phân tích</b>
+                        <small>Thống kê & biểu đồ</small>
+                    </span>
+                </button>
+
+                <button id="btnForecastPopup" type="button" class="action-card success" onclick="openPopup('forecastPopup')">
+                    <span class="action-icon">🤖</span>
+                    <span class="action-text">
+                        <b>AI</b>
+                        <small>Dự báo 7 ngày</small>
+                    </span>
+                </button>
+            </div>
+            </div>
+
+<div class="panel-section change-config-panel">
+    <h3>📈 Giám sát biến động</h3>
+
+                <div class="form-group">
+                    <label>Kỳ gốc - Năm</label>
+                    <select id="year1"></select>
+                </div>
+
+                <div class="form-group">
+                    <label>Kỳ gốc - Tháng</label>
+                    <select id="month1"></select>
+                </div>
+
+                <div class="form-group">
+                    <label>Kỳ so sánh - Năm</label>
+                    <select id="year2"></select>
+                </div>
+
+                <div class="form-group">
+                    <label>Kỳ so sánh - Tháng</label>
+                    <select id="month2"></select>
+                </div>
+
+                <div class="panel-action-grid change-actions">
+                <button id="btnChangePopup" type="button" class="action-card warning" onclick="openPopup('changePopup')">
+                    <span class="action-icon">📈</span>
+                    <span class="action-text">
+                        <b>Biến động</b>
+                        <small>So sánh 2 kỳ</small>
+                    </span>
+                </button>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="map-wrapper">
+            <div id="map" class="map"></div>
+            <div id="mapClickInfo" class="map-click-info"></div>
+
+            <div class="map-helper-card">
+                <strong>🗺️ Bản đồ là màn hình mặc định</strong>
+                <span>Chọn quốc gia và tỉnh/thành để tự zoom ranh giới. Nhấp vào bản đồ để xem thông tin vị trí. Nút Phân tích, AI, Tìm ảnh và Danh sách ảnh nằm trong khung cấu hình; Lớp bản đồ và Vị trí nằm ở panel bên phải.</span>
+            </div>
+
+            <button id="dashboardToggleBtn" type="button" class="map-toggle-btn" onclick="openPopup('analysisPopup')">
+                📊 Mở phân tích
+            </button>
+        </div>
+
+        <div class="right-panel">
+            <div class="panel-section right-map-actions-panel">
+                <button type="button" class="action-card map right-map-button" onclick="safeCall('loadSatelliteMapOnly')">
+                    <span class="action-icon">🛰️</span>
+                    <span class="action-text">
+                        <b>Lớp bản đồ</b>
+                        <small>Tải layer GEE khi cần</small>
+                    </span>
+                </button>
+            </div>
+
+            <div class="panel-section right-location-panel">
+                <h3>📍 Vị trí</h3>
+                <div id="layerControl">Chọn khu vực để bắt đầu</div>
+                <div class="pixel-hint-box">
+                    💡 Nhấp vào bản đồ để xem giá trị pixel tại vị trí đó.
+                </div>
+            </div>
+
+            <div class="panel-section">
+                <h3>📊 Thống kê</h3>
+                <div id="stats">Chọn khu vực để xem thống kê</div>
+            </div>
+
+            <div class="panel-section">
+                <h3>🎨 Chú giải (Legend)</h3>
+                <div id="legend">Chọn dữ liệu để xem chú giải</div>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="analysisPopup" class="custom-popup">
+        <div class="custom-popup-box">
+            <div class="custom-popup-header">
+                <h3>📊 Phân tích dữ liệu từ PostgreSQL</h3>
+                <button type="button" onclick="closePopup('analysisPopup')">✕ Đóng</button>
+            </div>
+
+            <div id="analysisMeta" class="source-box">
+                Chọn khu vực, năm, tháng rồi nhấn “Phân tích”.
+            </div>
+
+            <div class="popup-grid">
+                <div class="chart-container">
+                    <canvas id="barChart"></canvas>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="lineChart"></canvas>
+                </div>
+            </div>
+
+            <div class="chart-container">
+                <canvas id="scatterChart"></canvas>
+            </div>
+
+            <div id="analysisTable"></div>
+        </div>
+    </div>
+
+    <div id="forecastPopup" class="custom-popup">
+        <div class="custom-popup-box">
+            <div class="custom-popup-header">
+                <h3>🤖 AI dự báo NDVI/NDWI 7 ngày</h3>
+                <button type="button" onclick="closePopup('forecastPopup')">✕ Đóng</button>
+            </div>
+
+            <div id="forecastMeta" class="source-box">
+                Chọn ngày bắt đầu dự báo rồi nhấn “AI NDVI/NDWI”.
+            </div>
+
+            <div class="chart-container">
+                <canvas id="forecastChart"></canvas>
+            </div>
+
+            <div class="popup-grid">
+                <div class="chart-container">
+                    <canvas id="precipChart"></canvas>
+                </div>
+
+                <div class="chart-container">
+                    <canvas id="humidityChart"></canvas>
+                </div>
+            </div>
+
+            <div id="forecastTable"></div>
+        </div>
+    </div>
+
+    <div id="changePopup" class="custom-popup">
+        <div class="custom-popup-box">
+            <div class="custom-popup-header">
+                <h3>📈 Giám sát biến động NDVI/NDWI</h3>
+                <button type="button" onclick="closePopup('changePopup')">✕ Đóng</button>
+            </div>
+
+            <div class="chart-container">
+                <canvas id="changeChart"></canvas>
+            </div>
+
+            <div id="changeSummary" class="ai-insight-container">
+                Vui lòng chọn 2 kỳ thời gian rồi nhấn nút “Biến động”.
+            </div>
+        </div>
+    </div>
+
+    <script>
+        window.__popupCharts = window.__popupCharts || {};
+
+        function getVal(id) {
+            const el = document.getElementById(id);
+            return el ? el.value : "";
+        }
+
+        function safeCall(functionName) {
+            if (typeof window[functionName] === "function") {
+                try {
+                    window[functionName]();
+                } catch (error) {
+                    console.error("Lỗi khi chạy " + functionName, error);
+                    alert("Lỗi: " + error.message);
+                }
+            } else {
+                console.warn("Không tìm thấy hàm:", functionName);
+            }
+        }
+
+        function showPopupOnly(popupId) {
+            document.querySelectorAll(".custom-popup").forEach(popup => {
+                popup.classList.remove("active");
+            });
+
+            const popup = document.getElementById(popupId);
+            if (popup) {
+                popup.classList.add("active");
+            }
+        }
+
+        function openPopup(popupId) {
+            showPopupOnly(popupId);
+
+            if (popupId === "analysisPopup") {
+                loadAnalysisPopup();
+            }
+
+            if (popupId === "forecastPopup") {
+                loadForecastPopup();
+            }
+
+            if (popupId === "changePopup") {
+                loadChangePopup();
+            }
+        }
+
+        function closePopup(popupId) {
+            const popup = document.getElementById(popupId);
+            if (popup) {
+                popup.classList.remove("active");
+            }
+        }
+
+        function toggleDashboard() {
+            openPopup("analysisPopup");
+        }
+
+        function openAnalysisPopup() {
+            openPopup("analysisPopup");
+        }
+
+        function openForecastPopup() {
+            openPopup("forecastPopup");
+        }
+
+        function openChangePopup() {
+            openPopup("changePopup");
+        }
+
+        function switchTab(tabName) {
+            if (tabName === "analysis") showPopupOnly("analysisPopup");
+            if (tabName === "forecast") showPopupOnly("forecastPopup");
+            if (tabName === "change") showPopupOnly("changePopup");
+        }
+
+        function destroyChart(name) {
+            if (window.__popupCharts[name]) {
+                window.__popupCharts[name].destroy();
+                window.__popupCharts[name] = null;
+            }
+        }
+
+        function renderChart(canvasId, chartName, type, labels, datasets) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas || typeof Chart === "undefined") return;
+
+            destroyChart(chartName);
+
+            window.__popupCharts[chartName] = new Chart(canvas, {
+                type: type,
+                data: {
+                    labels: labels,
+                    datasets: datasets
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: "#e5e7eb"
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            ticks: {
+                                color: "#94a3b8"
+                            },
+                            grid: {
+                                color: "rgba(148,163,184,0.12)"
+                            }
+                        },
+                        y: {
+                            ticks: {
+                                color: "#94a3b8"
+                            },
+                            grid: {
+                                color: "rgba(148,163,184,0.12)"
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderScatter(canvasId, chartName, points) {
+            const canvas = document.getElementById(canvasId);
+            if (!canvas || typeof Chart === "undefined") return;
+
+            destroyChart(chartName);
+
+            window.__popupCharts[chartName] = new Chart(canvas, {
+                type: "scatter",
+                data: {
+                    datasets: [{
+                        label: "NDVI vs NDWI",
+                        data: points,
+                        pointRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            labels: {
+                                color: "#e5e7eb"
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: {
+                                display: true,
+                                text: "NDVI",
+                                color: "#cbd5e1"
+                            },
+                            ticks: {
+                                color: "#94a3b8"
+                            },
+                            grid: {
+                                color: "rgba(148,163,184,0.12)"
+                            }
+                        },
+                        y: {
+                            title: {
+                                display: true,
+                                text: "NDWI",
+                                color: "#cbd5e1"
+                            },
+                            ticks: {
+                                color: "#94a3b8"
+                            },
+                            grid: {
+                                color: "rgba(148,163,184,0.12)"
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        function setHtml(id, html) {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = html;
+        }
+
+        function validateMainInput() {
+            const country = getVal("country");
+            const province = getVal("province");
+            const year = getVal("year");
+            const month = getVal("month");
+            const index = getVal("index");
+
+            if (!country || !province || !year || !month || !index) {
+                return {
+                    ok: false,
+                    message: "Vui lòng chọn đủ Quốc gia, Tỉnh/Thành phố, Chỉ số, Năm và Tháng."
+                };
+            }
+
+            return {
+                ok: true,
+                country,
+                province,
+                year,
+                month,
+                index
+            };
+        }
+
+        async function loadAnalysisPopup() {
+            const input = validateMainInput();
+
+            if (!input.ok) {
+                setHtml("analysisMeta", input.message);
+                return;
+            }
+
+            setHtml("analysisMeta", "⏳ Đang tải dữ liệu phân tích từ PostgreSQL...");
+            setHtml("analysisTable", "");
+
+            try {
+                const url =
+                    `/analysis_bundle?country=${encodeURIComponent(input.country)}` +
+                    `&province=${encodeURIComponent(input.province)}` +
+                    `&year=${encodeURIComponent(input.year)}` +
+                    `&month=${encodeURIComponent(input.month)}` +
+                    `&index=${encodeURIComponent(input.index)}`;
+
+                const res = await fetch(url);
+                const data = await res.json();
+
+                if (!res.ok || data.error) {
+                    setHtml("analysisMeta", `
+                        <b>❌ Không có dữ liệu phân tích</b><br>
+                        ${data.error || ""}<br>
+                        ${data.detail || ""}
+                    `);
+                    return;
+                }
+
+                const stats = data.stats || {};
+                const ts = data.timeseries || [];
+                const scatter = data.scatter || [];
+
+                setHtml("analysisMeta", `
+                    <b>✅ Nguồn:</b> ${data.source || "PostgreSQL"}<br>
+                    <b>Khu vực:</b> ${input.country} - ${input.province}<br>
+                    <b>Thời gian:</b> tháng ${input.month}/${input.year}<br>
+                    <b>Chỉ số:</b> ${data.index || input.index}<br>
+                    <b>AI nhận định:</b> ${data.summary?.text || ""}
+                `);
+
+                renderChart("barChart", "barChart", "bar", ["Min", "Mean", "Max"], [{
+                    label: input.index,
+                    data: [stats.min, stats.mean, stats.max],
+                    borderWidth: 1
+                }]);
+
+                renderChart("lineChart", "lineChart", "line", ts.map(x => x.year), [{
+                    label: "Biến động theo năm",
+                    data: ts.map(x => x.value),
+                    borderWidth: 3,
+                    tension: 0.35
+                }]);
+
+                renderScatter("scatterChart", "scatterChart", scatter);
+
+                setHtml("analysisTable", `
+                    <div class="metric-grid">
+                        <div class="metric-card"><span>Mean</span><strong>${Number(stats.mean).toFixed(4)}</strong></div>
+                        <div class="metric-card"><span>Min</span><strong>${Number(stats.min).toFixed(4)}</strong></div>
+                        <div class="metric-card"><span>Max</span><strong>${Number(stats.max).toFixed(4)}</strong></div>
+                        <div class="metric-card"><span>StdDev</span><strong>${Number(stats.stdDev).toFixed(4)}</strong></div>
+                    </div>
+
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Năm</th>
+                                <th>Giá trị trung bình</th>
+                                <th>Số bản ghi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${ts.map(row => `
+                                <tr>
+                                    <td>${row.year}</td>
+                                    <td>${Number(row.value).toFixed(4)}</td>
+                                    <td>${row.image_count || 0}</td>
+                                </tr>
+                            `).join("")}
+                        </tbody>
+                    </table>
+                `);
+
+            } catch (err) {
+                console.error(err);
+                setHtml("analysisMeta", "❌ Lỗi khi tải phân tích: " + err.message);
+            }
+        }
+
+        async function loadForecastPopup() {
+            const input = validateMainInput();
+
+            if (!input.ok) {
+                setHtml("forecastMeta", input.message);
+                return;
+            }
+
+            const day = getVal("day") || 1;
+
+            setHtml("forecastMeta", "⏳ Đang chạy AI dự báo NDVI/NDWI từ PostgreSQL...");
+            setHtml("forecastTable", "");
+
+            try {
+                const url =
+                    `/arima_ndvi_ndwi_7days?country=${encodeURIComponent(input.country)}` +
+                    `&province=${encodeURIComponent(input.province)}` +
+                    `&year=${encodeURIComponent(input.year)}` +
+                    `&month=${encodeURIComponent(input.month)}` +
+                    `&day=${encodeURIComponent(day)}`;
+
+                const res = await fetch(url);
+                const data = await res.json();
+
+                if (!res.ok || data.error) {
+                    setHtml("forecastMeta", `
+                        <b>❌ Không có dữ liệu dự báo</b><br>
+                        ${data.error || ""}<br>
+                        ${data.detail || ""}
+                    `);
+                    return;
+                }
+
+                const forecast = data.forecast || [];
+                const labels = forecast.map(x => x.date);
+
+                setHtml("forecastMeta", `
+                    <b>✅ Nguồn:</b> ${data.source?.provider || "PostgreSQL + ARIMA"}<br>
+                    <b>Mô hình:</b> ${data.model_info?.algorithm || "SARIMAX"}<br>
+                    <b>Khu vực:</b> ${data.location?.country || input.country} - ${data.location?.province || input.province}<br>
+                    <b>Giai đoạn dự báo:</b> ${data.analysis_period?.start_7days || ""} → ${data.analysis_period?.end_7days || ""}<br>
+                    <b>AI nhận định:</b> ${data.insight?.summary || ""}
+                `);
+
+                renderChart("forecastChart", "forecastChart", "line", labels, [
+                    {
+                        label: "NDVI dự báo",
+                        data: forecast.map(x => x.ndvi_pred),
+                        borderWidth: 3,
+                        tension: 0.35
+                    },
+                    {
+                        label: "NDWI dự báo",
+                        data: forecast.map(x => x.ndwi_pred),
+                        borderWidth: 3,
+                        tension: 0.35
+                    }
+                ]);
+
+                renderChart("precipChart", "precipChart", "line", labels, [{
+                    label: "NDVI thay đổi",
+                    data: forecast.map(x => x.ndvi_change),
+                    borderWidth: 3,
+                    tension: 0.35
+                }]);
+
+                renderChart("humidityChart", "humidityChart", "line", labels, [{
+                    label: "NDWI thay đổi",
+                    data: forecast.map(x => x.ndwi_change),
+                    borderWidth: 3,
+                    tension: 0.35
+                }]);
+
+                setHtml("forecastTable", `
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>Ngày</th>
+                                <th>NDVI dự báo</th>
+                                <th>NDWI dự báo</th>
+                                <th>NDVI thay đổi</th>
+                                <th>NDWI thay đổi</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            ${forecast.map(row => `
+                                <tr>
+                                    <td>${row.date}</td>
+                                    <td>${row.ndvi_pred}</td>
+                                    <td>${row.ndwi_pred}</td>
+                                    <td>${row.ndvi_change}</td>
+                                    <td>${row.ndwi_change}</td>
+                                </tr>
+                            `).join("")}
+                        </tbody>
+                    </table>
+                `);
+
+            } catch (err) {
+                console.error(err);
+                setHtml("forecastMeta", "❌ Lỗi khi tải AI dự báo: " + err.message);
+            }
+        }
+
+        async function loadChangePopup() {
+            const input = validateMainInput();
+
+            if (!input.ok) {
+                setHtml("changeSummary", input.message);
+                return;
+            }
+
+            const y1 = getVal("year1");
+            const m1 = getVal("month1");
+            const y2 = getVal("year2");
+            const m2 = getVal("month2");
+
+            if (!y1 || !m1 || !y2 || !m2) {
+                setHtml("changeSummary", "Vui lòng chọn đủ Kỳ gốc và Kỳ so sánh rồi nhấn nút “Biến động”.");
+                return;
+            }
+
+            setHtml("changeSummary", "⏳ Đang phân tích biến động từ PostgreSQL...");
+
+            try {
+                const url =
+                    `/change_monitor?country=${encodeURIComponent(input.country)}` +
+                    `&province=${encodeURIComponent(input.province)}` +
+                    `&index=${encodeURIComponent(input.index)}` +
+                    `&y1=${encodeURIComponent(y1)}` +
+                    `&m1=${encodeURIComponent(m1)}` +
+                    `&y2=${encodeURIComponent(y2)}` +
+                    `&m2=${encodeURIComponent(m2)}`;
+
+                const res = await fetch(url);
+                const data = await res.json();
+
+                if (!res.ok || data.error) {
+                    setHtml("changeSummary", `
+                        <b>❌ Không có dữ liệu biến động</b><br>
+                        ${data.error || ""}<br>
+                        ${data.detail || ""}
+                    `);
+                    return;
+                }
+
+                const stats = data.stats || {};
+
+                renderChart("changeChart", "changeChart", "line", [
+                    data.period_1 || `${y1}-${m1}`,
+                    data.period_2 || `${y2}-${m2}`
+                ], [{
+                    label: `${input.index} trung bình`,
+                    data: [stats.period_1_mean, stats.period_2_mean],
+                    borderWidth: 3,
+                    tension: 0.35
+                }]);
+
+                setHtml("changeSummary", `
+                    <div class="metric-grid">
+                        <div class="metric-card">
+                            <span>Kỳ gốc</span>
+                            <strong>${Number(stats.period_1_mean).toFixed(4)}</strong>
+                        </div>
+                        <div class="metric-card">
+                            <span>Kỳ so sánh</span>
+                            <strong>${Number(stats.period_2_mean).toFixed(4)}</strong>
+                        </div>
+                        <div class="metric-card">
+                            <span>Biến động TB</span>
+                            <strong>${Number(stats.mean_delta).toFixed(4)}</strong>
+                        </div>
+                        <div class="metric-card">
+                            <span>Rủi ro</span>
+                            <strong>${data.ai?.risk || "-"}</strong>
+                        </div>
+                    </div>
+
+                    <div class="source-box">
+                        <b>Trạng thái:</b> ${data.ai?.status || ""}<br>
+                        <b>Nhận định:</b> ${data.ai?.summary || ""}<br>
+                        <b>Nguồn:</b> ${data.source || "PostgreSQL"}
+                    </div>
+                `);
+
+            } catch (err) {
+                console.error(err);
+                setHtml("changeSummary", "❌ Lỗi khi tải biến động: " + err.message);
+            }
+        }
+
+        document.addEventListener("DOMContentLoaded", function () {
+            const a = document.getElementById("btnAnalysisPopup");
+            const f = document.getElementById("btnForecastPopup");
+            const c = document.getElementById("btnChangePopup");
+
+            if (a) a.addEventListener("click", function () { openPopup("analysisPopup"); });
+            if (f) f.addEventListener("click", function () { openPopup("forecastPopup"); });
+            if (c) c.addEventListener("click", function () { openPopup("changePopup"); });
+
+            console.log("✅ Popup riêng đã sẵn sàng");
+        });
+    </script>
+
+    <script src="https://cdn.jsdelivr.net/npm/ol@10.0.0/dist/ol.js"></script>
+    <script src="{{ url_for('static', filename='map.js') }}"></script>
+</body>
+</html>
